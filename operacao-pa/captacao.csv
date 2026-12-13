@@ -6,6 +6,7 @@ lojista,Comercio PA,Centro,Bairro Sul,14h00 / 17h00,R$ 100 semana,fechado,PIX co
 passageiro,Passageiro PA,Jardim Guadalupe,Centro,07h20 / 18h10,R$ 85 semana,fechado,ida e volta
 lojista,Loja Jardim PA,Jardim Sao Joao,Centro,14h30 / 17h30,R$ 110 semana,fechado,PIX combinado
 passageiro,Passageiro Centro,Centro,Jardim Sao Joao,07h30 / 18h15,R$ 95 semana,fechado,ida e volta
-lojista,Loja Centro PA,Centro,Jardim Guadalupe,14h00 / 17h30,R$ 105 semana,negociando,PIX combinado
-passageiro,Passageiro Sul PA,Bairro Sul,Centro,07h10 / 18h05,R$ 80 semana,negociando,ida e volta
-lojista,Loja Sul PA,Bairro Sul,Centro,14h30 / 17h30,a combinar,novo,PIX combinado
+lojista,Loja Centro PA,Centro,Jardim Guadalupe,14h00 / 17h30,R$ 105 semana,fechado,PIX combinado
+passageiro,Passageiro Sul PA,Bairro Sul,Centro,07h10 / 18h05,R$ 80 semana,fechado,ida e volta
+lojista,Loja Sul PA,Bairro Sul,Centro,14h30 / 17h30,R$ 115 semana,negociando,PIX combinado
+passageiro,Passageiro Centro Sul,Centro,Bairro Sul,07h25 / 18h15,a combinar,novo,ida e volta
