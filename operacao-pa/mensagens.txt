@@ -1,0 +1,13 @@
+=== PASSAGEIROS (ROTA FIXA - IDA E VOLTA) ===
+RotaViva Pouso Alegre — Rotas fixas agendadas (ida e volta) com horarios combinados em Pouso Alegre, MG.
+• Mais economia frente ao avulso
+• Vaga combinada e acerto via PIX combinado
+• Simulacao e informacoes: https://rotaviva-pa.vercel.app
+• Chame aqui informando bairro de saida, destino e horarios de ida/volta para simular.
+
+=== LOJISTAS (ENTREGAS PROGRAMADAS) ===
+RotaViva Pouso Alegre — Entregas programadas e pacotes recorrentes para lojas e comercios em Pouso Alegre, MG.
+• Horarios combinados e previsibilidade de custo por rota ou pacote
+• Acerto via PIX combinado
+• Detalhes: https://rotaviva-pa.vercel.app
+• Quantas entregas voces fazem por dia ou semana? Chame aqui para montarmos um plano fixo.
