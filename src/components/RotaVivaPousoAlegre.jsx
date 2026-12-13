@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import L from "leaflet";
 import {
-  CORREDORES_MAPA_PA,
   avaliarCampanhaLocal,
+  buscarRotaRuaOSRM,
   calcularAgendaComExcecoes,
   calcularSplitUberWallet,
+  gerarLinkGoogleMaps,
   gerarPayloadPixCopiaCola,
   gerarPinEmbarque,
   obterCorredorMapa,
@@ -222,7 +224,131 @@ function brl(valor) {
   });
 }
 
-function MapaPousoAlegre({ corredor, statusCorrida = "planejada", tarifaRotaViva = 22 }) {
+function MapaRealPousoAlegre({
+  corredor,
+  statusCorrida = "planejada",
+  tarifaRotaViva = 22,
+  corridaAtiva = null,
+  modoVisualizacao = "motorista",
+}) {
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const layerGroupRef = useRef(null);
+  const [pontosRota, setPontosRota] = useState(corredor.waypointsFallback);
+  const [progressoCarro, setProgressoCarro] = useState(0.35);
+
+  useEffect(() => {
+    let ativo = true;
+    setPontosRota(corredor.waypointsFallback);
+    buscarRotaRuaOSRM(corredor).then((coords) => {
+      if (ativo && Array.isArray(coords) && coords.length > 1) {
+        setPontosRota(coords);
+      }
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [corredor]);
+
+  useEffect(() => {
+    if (statusCorrida !== "em_rota") {
+      setProgressoCarro(0.25);
+      return;
+    }
+    const timer = setInterval(() => {
+      setProgressoCarro((prev) => (prev >= 0.96 ? 0.1 : Number((prev + 0.06).toFixed(2))));
+    }, 1100);
+    return () => clearInterval(timer);
+  }, [statusCorrida]);
+
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+
+    if (!mapInstanceRef.current) {
+      mapInstanceRef.current = L.map(mapContainerRef.current, {
+        center: [corredor.origemCoord.lat, corredor.origemCoord.lng],
+        zoom: 13,
+        zoomControl: true,
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap",
+        maxZoom: 19,
+      }).addTo(mapInstanceRef.current);
+
+      layerGroupRef.current = L.layerGroup().addTo(mapInstanceRef.current);
+    }
+
+    const map = mapInstanceRef.current;
+    const group = layerGroupRef.current;
+    group.clearLayers();
+
+    const polyline = L.polyline(pontosRota, {
+      color: "#059669",
+      weight: 5,
+      opacity: 0.9,
+    }).addTo(group);
+
+    L.circleMarker([corredor.origemCoord.lat, corredor.origemCoord.lng], {
+      radius: 8,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: "#10b981",
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Origem:</b> ${corredor.origemCoord.bairro}`)
+      .addTo(group);
+
+    L.circleMarker([corredor.destinoCoord.lat, corredor.destinoCoord.lng], {
+      radius: 8,
+      color: "#ffffff",
+      weight: 2,
+      fillColor: "#0f172a",
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Destino:</b> ${corredor.destinoCoord.bairro}`)
+      .addTo(group);
+
+    const idxCarro = Math.min(
+      pontosRota.length - 1,
+      Math.max(0, Math.floor(progressoCarro * (pontosRota.length - 1)))
+    );
+    const coordCarro = pontosRota[idxCarro] || [
+      corredor.origemCoord.lat,
+      corredor.origemCoord.lng,
+    ];
+
+    const iconeCarro = L.divIcon({
+      className: "rotaviva-car-pin",
+      html: `<div style="background:#0f172a;color:#34d399;border:2px solid #10b981;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,0.28);">RV • ${
+        statusCorrida === "em_rota" ? "EM ROTA" : "BASE"
+      }</div>`,
+      iconSize: [74, 24],
+      iconAnchor: [37, 12],
+    });
+
+    L.marker(coordCarro, { icon: iconeCarro })
+      .bindPopup(
+        corridaAtiva
+          ? `<b>${corridaAtiva.cliente_nome}</b><br/>PIN: ${corridaAtiva.pin_embarque}`
+          : "<b>Veiculo RotaViva PA</b>"
+      )
+      .addTo(group);
+
+    if (polyline.getBounds().isValid()) {
+      map.fitBounds(polyline.getBounds(), { padding: [28, 28] });
+    }
+  }, [corredor, pontosRota, progressoCarro, statusCorrida, corridaAtiva]);
+
+  useEffect(() => {
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, []);
+
   const economiaPct =
     corredor.precoUber99Estimado > 0
       ? Math.max(
@@ -231,87 +357,49 @@ function MapaPousoAlegre({ corredor, statusCorrida = "planejada", tarifaRotaViva
         )
       : 0;
 
+  const gmapsUrl = gerarLinkGoogleMaps(corredor.origemCoord, corredor.destinoCoord);
+
   return (
     <div style={S.mapCard}>
       <div style={S.mapHeader}>
         <div>
-          <span style={S.mapEyebrow}>MAPA AO VIVO • POUSO ALEGRE, MG</span>
+          <span style={S.mapEyebrow}>
+            MAPA REAL • POUSO ALEGRE, MG ({modoVisualizacao === "passageiro" ? "VISAO PASSAGEIRO" : "VISAO MOTORISTA"})
+          </span>
           <h3 style={S.mapTitle}>{corredor.label}</h3>
         </div>
         <div style={S.mapBadges}>
-          <span style={S.badgeDark}>{corredor.distanciaKm} km • ~{corredor.tempoMin} min</span>
-          <span style={S.badgeGreen}>
-            {statusCorrida === "em_rota" ? "● Veiculo em rota" : "● Corredor ativo"}
+          <span style={S.badgeDark}>
+            {corredor.distanciaKm} km • ~{corredor.tempoMin} min
           </span>
+          <a
+            href={gmapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={S.gmapsBtn}
+          >
+            Abrir no Google Maps ↗
+          </a>
         </div>
       </div>
 
-      <div style={S.mapCanvas}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={S.mapSvg}>
-          <defs>
-            <pattern id="gridPA" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#e2e8f0" strokeWidth="0.4" />
-            </pattern>
-          </defs>
-          <rect width="100" height="100" fill="#f8fafc" />
-          <rect width="100" height="100" fill="url(#gridPA)" />
+      <div ref={mapContainerRef} style={S.leafletBox} />
 
-          {/* Eixos viarios principais de Pouso Alegre */}
-          <path d="M 5 55 Q 50 48 95 62" fill="none" stroke="#cbd5e1" strokeWidth="1.4" />
-          <path d="M 48 5 L 55 95" fill="none" stroke="#cbd5e1" strokeWidth="1.2" />
-          <path d="M 15 20 L 88 85" fill="none" stroke="#e2e8f0" strokeWidth="1.8" />
-
-          {/* Trajeto ativo destacado */}
-          <polyline
-            points={[
-              `${corredor.origemCoord.x},${corredor.origemCoord.y}`,
-              ...corredor.pontosIntermediarios.map((p) => `${p.x},${p.y}`),
-              `${corredor.destinoCoord.x},${corredor.destinoCoord.y}`,
-            ].join(" ")}
-            fill="none"
-            stroke="#059669"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Pontos intermediarios */}
-          {corredor.pontosIntermediarios.map((pt, idx) => (
-            <g key={idx}>
-              <circle cx={pt.x} cy={pt.y} r="1.6" fill="#0f172a" />
-            </g>
-          ))}
-
-          {/* Origem */}
-          <circle
-            cx={corredor.origemCoord.x}
-            cy={corredor.origemCoord.y}
-            r="3.2"
-            fill="#10b981"
-            stroke="#ffffff"
-            strokeWidth="1"
-          />
-
-          {/* Destino */}
-          <circle
-            cx={corredor.destinoCoord.x}
-            cy={corredor.destinoCoord.y}
-            r="3.2"
-            fill="#0f172a"
-            stroke="#ffffff"
-            strokeWidth="1"
-          />
-        </svg>
-
-        <div style={{ ...S.pinLabel, left: `${corredor.origemCoord.x}%`, top: `${corredor.origemCoord.y - 12}%` }}>
-          Origem: {corredor.origemCoord.bairro}
+      {corridaAtiva && (
+        <div style={S.liveTripStrip}>
+          <div>
+            <strong>Passageiro/Cliente:</strong> {corridaAtiva.cliente_nome} •{" "}
+            <strong>PIN Embarque:</strong>{" "}
+            <span style={S.pinInline}>{corridaAtiva.pin_embarque}</span>
+          </div>
+          <div style={{ fontSize: 12, color: "#047857", fontWeight: 700 }}>
+            {statusCorrida === "em_rota"
+              ? `Veiculo em deslocamento (${Math.round(progressoCarro * 100)}% do trajeto)`
+              : "Aguardando validacao do PIN para iniciar"}
+          </div>
         </div>
-        <div style={{ ...S.pinLabelDark, left: `${Math.min(72, corredor.destinoCoord.x - 14)}%`, top: `${Math.min(84, corredor.destinoCoord.y + 6)}%` }}>
-          Destino: {corredor.destinoCoord.bairro}
-        </div>
-      </div>
+      )}
 
-      {/* Comparativo direto contra Uber e 99 */}
       <div style={S.compareBar}>
         <div style={S.compareCol}>
           <span style={S.compareLabel}>Estimativa UberX / 99Pop</span>
@@ -334,14 +422,15 @@ function MapaPousoAlegre({ corredor, statusCorrida = "planejada", tarifaRotaViva
 
 export default function RotaVivaPousoAlegre() {
   const [abaAtiva, setAbaAtiva] = useState("simular");
+  const [modoVisualizacao, setModoVisualizacao] = useState("motorista");
   const [rotas, setRotas] = useState(ROTAS_FALLBACK);
   const [planos, setPlanos] = useState(PLANOS_FALLBACK);
   const [motorista, setMotorista] = useState(MOTORISTA_FALLBACK);
   const [agendamentos, setAgendamentos] = useState(AGENDAMENTOS_DEMO);
   const [excecoesHoje, setExcecoesHoje] = useState([]);
   const [campanhas, setCampanhas] = useState(CAMPANHAS_DEMO);
+  const [corridaSelecionadaId, setCorridaSelecionadaId] = useState(AGENDAMENTOS_DEMO[1].id);
 
-  // Estado da Carteira Uber Wallet & Ganhos
   const [carteira, setCarteira] = useState({
     id: "wallet-local",
     titular_nome: "Operacao RotaViva Pouso Alegre",
@@ -358,7 +447,6 @@ export default function RotaVivaPousoAlegre() {
   const [pixCheckoutModal, setPixCheckoutModal] = useState(null);
   const [pinValidacaoInputs, setPinValidacaoInputs] = useState({});
 
-  // Formulario Simular & Agendar
   const [rotaId, setRotaId] = useState(ROTAS_FALLBACK[0].id);
   const [planoId, setPlanoId] = useState(PLANOS_FALLBACK[0].id);
   const [ocupacaoPassageiros, setOcupacaoPassageiros] = useState(1);
@@ -369,7 +457,6 @@ export default function RotaVivaPousoAlegre() {
   const [feedback, setFeedback] = useState("");
   const [salvando, setSalvando] = useState(false);
 
-  // Formulario Campanhas
   const [nomeCampanha, setNomeCampanha] = useState("");
   const [gastoCampanha, setGastoCampanha] = useState("50");
   const [cliquesCampanha, setCliquesCampanha] = useState("80");
@@ -398,7 +485,10 @@ export default function RotaVivaPousoAlegre() {
           setPlanoId(pDb[0].id);
         }
         if (mDb.length > 0) setMotorista(mDb[0]);
-        if (aDb.length > 0) setAgendamentos(aDb);
+        if (aDb.length > 0) {
+          setAgendamentos(aDb);
+          setCorridaSelecionadaId(aDb[0].id);
+        }
         if (cDb.length > 0) setCampanhas(cDb);
         if (wDb) {
           setCarteira(wDb);
@@ -406,7 +496,7 @@ export default function RotaVivaPousoAlegre() {
         }
         if (txDb.length > 0) setTransacoes(txDb);
       } catch {
-        // Mantem fallback local caso Supabase ainda nao esteja populado
+        // Fallback local ativo
       }
     }
     carregarDados();
@@ -443,6 +533,19 @@ export default function RotaVivaPousoAlegre() {
     () => calcularAgendaComExcecoes(agendamentos, excecoesHoje),
     [agendamentos, excecoesHoje]
   );
+
+  const corridaAtivaMapa = useMemo(
+    () =>
+      agendaConsolidada.itensProcessados.find((i) => i.id === corridaSelecionadaId) ||
+      agendaConsolidada.itensProcessados[0] ||
+      null,
+    [agendaConsolidada.itensProcessados, corridaSelecionadaId]
+  );
+
+  const corredorCorridaAtiva = useMemo(() => {
+    if (!corridaAtivaMapa) return corredorMapaAtivo;
+    return obterCorredorMapa(`${corridaAtivaMapa.origem} ${corridaAtivaMapa.destino}`);
+  }, [corridaAtivaMapa, corredorMapaAtivo]);
 
   const ganhosHojeWallet = useMemo(() => {
     const somaConcluidos = transacoes
@@ -498,14 +601,13 @@ export default function RotaVivaPousoAlegre() {
       const novo = await criarAgendamento(payload);
       const itemCompleto = { ...payload, ...novo, pin_embarque: pin, status_pagamento: "pix_gerado" };
       setAgendamentos((prev) => [itemCompleto, ...prev]);
+      setCorridaSelecionadaId(itemCompleto.id);
 
-      // Credita saldo a liberar na carteira estilo Uber
       setCarteira((prev) => ({
         ...prev,
         saldo_a_liberar_brl: Number((Number(prev.saldo_a_liberar_brl || 0) + split.repasseCarteiraBrl).toFixed(2)),
       }));
 
-      // Abre modal PIX Copia e Cola + PIN
       setPixCheckoutModal({
         agendamentoId: itemCompleto.id,
         clienteNome: itemCompleto.cliente_nome,
@@ -578,7 +680,8 @@ export default function RotaVivaPousoAlegre() {
     setAgendamentos((prev) =>
       prev.map((item) => (item.id === agendamento.id ? { ...item, status: "em_rota" } : item))
     );
-    setFeedback(`Embarque validado! Viagem com ${agendamento.cliente_nome} agora esta EM ROTA.`);
+    setCorridaSelecionadaId(agendamento.id);
+    setFeedback(`Embarque validado! Viagem com ${agendamento.cliente_nome} agora esta EM ROTA no mapa.`);
   }
 
   async function handleConcluirCorrida(agendamento) {
@@ -604,11 +707,10 @@ export default function RotaVivaPousoAlegre() {
       setExcecoesHoje((prev) => prev.filter((e) => e.agendamento_id !== agendamentoId));
       return;
     }
-    const payload = {
+    const criada = await registrarExcecaoDiaria({
       agendamento_id: agendamentoId,
       tipo_excecao: tipoExcecao,
-    };
-    const criada = await registrarExcecaoDiaria(payload);
+    });
     setExcecoesHoje((prev) => [
       ...prev.filter((e) => e.agendamento_id !== agendamentoId),
       criada,
@@ -672,7 +774,6 @@ export default function RotaVivaPousoAlegre() {
 
   return (
     <div style={S.page}>
-      {/* CABECALHO SUPERIOR COM SALDO UBER WALLET AO VIVO */}
       <header style={S.topbar}>
         <div style={S.topbarInner}>
           <div style={S.brandBox}>
@@ -686,11 +787,27 @@ export default function RotaVivaPousoAlegre() {
           </div>
 
           <div style={S.headerRight}>
+            <div style={S.viewToggle}>
+              <button
+                type="button"
+                onClick={() => setModoVisualizacao("motorista")}
+                style={modoVisualizacao === "motorista" ? S.viewBtnActive : S.viewBtn}
+              >
+                Motorista
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoVisualizacao("passageiro")}
+                style={modoVisualizacao === "passageiro" ? S.viewBtnActive : S.viewBtn}
+              >
+                Passageiro
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setAbaAtiva("wallet")}
               style={S.walletPillBtn}
-              title="Abrir Carteira & Ganhos"
             >
               <span style={S.walletPillLabel}>Saldo Carteira</span>
               <strong style={S.walletPillValue}>{brl(carteira.saldo_disponivel_brl)}</strong>
@@ -701,7 +818,6 @@ export default function RotaVivaPousoAlegre() {
       </header>
 
       <main style={S.container}>
-        {/* NAVEGACAO EM 4 MODULOS */}
         <nav style={S.tabs}>
           <button
             type="button"
@@ -742,7 +858,6 @@ export default function RotaVivaPousoAlegre() {
           </div>
         )}
 
-        {/* MODAL PIX COPIA E COLA + PIN APOS CONFIRMAR CORRIDA */}
         {pixCheckoutModal && (
           <div style={S.pixBanner}>
             <div style={S.pixBannerTop}>
@@ -793,7 +908,6 @@ export default function RotaVivaPousoAlegre() {
           </div>
         )}
 
-        {/* ==================== ABA 1: MAPA INTERATIVO & AGENDAR ==================== */}
         {abaAtiva === "simular" && (
           <div style={S.gridTwo}>
             <form onSubmit={handleConfirmarAgendamento} style={S.card}>
@@ -887,9 +1001,10 @@ export default function RotaVivaPousoAlegre() {
             </form>
 
             <div style={S.stackCol}>
-              <MapaPousoAlegre
+              <MapaRealPousoAlegre
                 corredor={corredorMapaAtivo}
                 tarifaRotaViva={Number(planoSelecionado?.preco_brl || 22)}
+                modoVisualizacao={modoVisualizacao}
               />
 
               <div style={S.card}>
@@ -931,13 +1046,20 @@ export default function RotaVivaPousoAlegre() {
           </div>
         )}
 
-        {/* ==================== ABA 2: PAINEL DE CORRIDAS, PIN & STATUS ==================== */}
         {abaAtiva === "motorista" && (
           <div style={S.stackCol}>
+            <MapaRealPousoAlegre
+              corredor={corredorCorridaAtiva}
+              statusCorrida={corridaAtivaMapa?.status || "confirmado"}
+              tarifaRotaViva={Number(corridaAtivaMapa?.valor_acordado_brl || 22)}
+              corridaAtiva={corridaAtivaMapa}
+              modoVisualizacao={modoVisualizacao}
+            />
+
             <div style={S.card}>
               <h2 style={S.cardTitle}>Operacao em Tempo Real • Pouso Alegre</h2>
               <p style={S.cardDesc}>
-                Valide o PIN de 4 digitos no embarque, acompanhe o status da corrida e receba via PIX.
+                Selecione uma corrida para acompanhar no mapa, valide o PIN de 4 digitos e receba via PIX.
               </p>
               <div style={S.kpiGridFour}>
                 <div style={S.kpiBox}>
@@ -964,122 +1086,137 @@ export default function RotaVivaPousoAlegre() {
               </div>
             </div>
 
-            {agendaConsolidada.itensProcessados.map((item) => (
-              <div key={item.id} style={S.card}>
-                <div style={S.itemTop}>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: 16, color: "#0f172a" }}>{item.cliente_nome}</strong>
-                      <span style={S.pinBadge}>PIN: {item.pin_embarque}</span>
-                      <span
-                        style={
-                          item.status_pagamento === "pago_carteira"
-                            ? S.paidBadge
-                            : S.pendingPayBadge
-                        }
-                      >
-                        {item.status_pagamento === "pago_carteira"
-                          ? "PIX Pago na Carteira"
-                          : "PIX Pendente"}
-                      </span>
+            {agendaConsolidada.itensProcessados.map((item) => {
+              const selecionada = item.id === corridaSelecionadaId;
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    ...S.card,
+                    borderColor: selecionada ? "#10b981" : "#e2e8f0",
+                    borderWidth: selecionada ? 2 : 1,
+                  }}
+                >
+                  <div style={S.itemTop}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: 16, color: "#0f172a" }}>{item.cliente_nome}</strong>
+                        <span style={S.pinBadge}>PIN: {item.pin_embarque}</span>
+                        <span
+                          style={
+                            item.status_pagamento === "pago_carteira"
+                              ? S.paidBadge
+                              : S.pendingPayBadge
+                          }
+                        >
+                          {item.status_pagamento === "pago_carteira"
+                            ? "PIX Pago na Carteira"
+                            : "PIX Pendente"}
+                        </span>
+                      </div>
+                      <p style={{ margin: "6px 0 0", color: "#475569", fontSize: 13 }}>
+                        {item.origem} → {item.destino}
+                      </p>
+                      <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
+                        Horario: {item.horarioEfetivoIda} • Valor: {brl(item.receitaAjustadaBrl)} •
+                        Passageiros: {item.passageirosContabilizados} • Volumes: {item.volumesContabilizados}
+                      </p>
                     </div>
-                    <p style={{ margin: "6px 0 0", color: "#475569", fontSize: 13 }}>
-                      {item.origem} → {item.destino}
-                    </p>
-                    <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>
-                      Horario: {item.horarioEfetivoIda} • Valor: {brl(item.receitaAjustadaBrl)} •
-                      Passageiros: {item.passageirosContabilizados} • Volumes: {item.volumesContabilizados}
-                    </p>
+
+                    <span
+                      style={
+                        item.status === "concluido"
+                          ? S.statusDone
+                          : item.status === "em_rota"
+                          ? S.statusInRoute
+                          : S.statusOpen
+                      }
+                    >
+                      {item.status === "em_rota" ? "EM ROTA" : item.status.toUpperCase()}
+                    </span>
                   </div>
 
-                  <span
-                    style={
-                      item.status === "concluido"
-                        ? S.statusDone
-                        : item.status === "em_rota"
-                        ? S.statusInRoute
-                        : S.statusOpen
-                    }
-                  >
-                    {item.status === "em_rota" ? "EM ROTA" : item.status.toUpperCase()}
-                  </span>
-                </div>
-
-                {/* Fluxo de Embarque com PIN + Baixa PIX + Excecoes */}
-                <div style={S.actionBar}>
-                  {item.status === "confirmado" && (
-                    <div style={S.pinBox}>
-                      <input
-                        type="text"
-                        maxLength={4}
-                        placeholder={`PIN (${item.pin_embarque})`}
-                        value={pinValidacaoInputs[item.id] || ""}
-                        onChange={(e) =>
-                          setPinValidacaoInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
-                        }
-                        style={S.pinInput}
-                      />
-                      <button
-                        type="button"
-                        style={S.btnBlue}
-                        onClick={() => handleIniciarComPin(item)}
-                      >
-                        Validar PIN & Iniciar Corrida
-                      </button>
-                    </div>
-                  )}
-
-                  {item.status_pagamento !== "pago_carteira" && (
-                    <button
-                      type="button"
-                      style={S.btnSecondary}
-                      onClick={() => handleConfirmarPagamentoPix(item)}
-                    >
-                      Dar Baixa PIX ({brl(item.valor_acordado_brl)})
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    style={S.btnGhost}
-                    onClick={() => handleAplicarExcecao(item.id, "nao_vai_volta")}
-                  >
-                    Nao vai na volta
-                  </button>
-                  <button
-                    type="button"
-                    style={S.btnGhost}
-                    onClick={() => handleAplicarExcecao(item.id, "no_show")}
-                  >
-                    No-show
-                  </button>
-                  {item.excecaoAplicada && (
+                  <div style={S.actionBar}>
                     <button
                       type="button"
                       style={S.btnGhost}
-                      onClick={() => handleAplicarExcecao(item.id, null)}
+                      onClick={() => setCorridaSelecionadaId(item.id)}
                     >
-                      Limpar excecao
+                      {selecionada ? "No Mapa Agora" : "Ver no Mapa"}
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    style={S.btnDark}
-                    onClick={() => handleConcluirCorrida(item)}
-                  >
-                    {item.status === "concluido" ? "Reabrir" : "Concluir Corrida"}
-                  </button>
+                    {item.status === "confirmado" && (
+                      <div style={S.pinBox}>
+                        <input
+                          type="text"
+                          maxLength={4}
+                          placeholder={`PIN (${item.pin_embarque})`}
+                          value={pinValidacaoInputs[item.id] || ""}
+                          onChange={(e) =>
+                            setPinValidacaoInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          style={S.pinInput}
+                        />
+                        <button
+                          type="button"
+                          style={S.btnBlue}
+                          onClick={() => handleIniciarComPin(item)}
+                        >
+                          Validar PIN & Iniciar Corrida
+                        </button>
+                      </div>
+                    )}
+
+                    {item.status_pagamento !== "pago_carteira" && (
+                      <button
+                        type="button"
+                        style={S.btnSecondary}
+                        onClick={() => handleConfirmarPagamentoPix(item)}
+                      >
+                        Dar Baixa PIX ({brl(item.valor_acordado_brl)})
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      style={S.btnGhost}
+                      onClick={() => handleAplicarExcecao(item.id, "nao_vai_volta")}
+                    >
+                      Nao vai na volta
+                    </button>
+                    <button
+                      type="button"
+                      style={S.btnGhost}
+                      onClick={() => handleAplicarExcecao(item.id, "no_show")}
+                    >
+                      No-show
+                    </button>
+                    {item.excecaoAplicada && (
+                      <button
+                        type="button"
+                        style={S.btnGhost}
+                        onClick={() => handleAplicarExcecao(item.id, null)}
+                      >
+                        Limpar excecao
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      style={S.btnDark}
+                      onClick={() => handleConcluirCorrida(item)}
+                    >
+                      {item.status === "concluido" ? "Reabrir" : "Concluir Corrida"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {/* ==================== ABA 3: CARTEIRA & GANHOS (UBER WALLET) ==================== */}
         {abaAtiva === "wallet" && (
           <div style={S.stackCol}>
-            {/* Card Principal Estilo Uber Ganhos & Wallet */}
             <div style={S.walletHero}>
               <div style={S.walletHeroGrid}>
                 <div>
@@ -1091,7 +1228,6 @@ export default function RotaVivaPousoAlegre() {
                   </p>
                 </div>
 
-                {/* Barra de Meta Diaria igual app de motorista */}
                 <div style={S.goalBox}>
                   <div style={S.goalTop}>
                     <span>Meta Diaria de Ganhos</span>
@@ -1110,7 +1246,6 @@ export default function RotaVivaPousoAlegre() {
             </div>
 
             <div style={S.gridTwo}>
-              {/* Saque Instantaneo via PIX */}
               <form onSubmit={handleSaquePixInstantaneo} style={S.card}>
                 <h2 style={S.cardTitle}>Transferencia Instantanea (PIX)</h2>
                 <p style={S.cardDesc}>
@@ -1153,7 +1288,6 @@ export default function RotaVivaPousoAlegre() {
                 </button>
               </form>
 
-              {/* Extrato Cronologico e Recibo Detalhado */}
               <div style={S.card}>
                 <h2 style={S.cardTitle}>Extrato de Ganhos & Recibos</h2>
                 <p style={S.cardDesc}>
@@ -1228,7 +1362,6 @@ export default function RotaVivaPousoAlegre() {
           </div>
         )}
 
-        {/* ==================== ABA 4: CAMPANHAS POUSO ALEGRE ==================== */}
         {abaAtiva === "campanhas" && (
           <div style={S.gridTwo}>
             <form onSubmit={handleRegistrarCampanha} style={S.card}>
@@ -1368,6 +1501,33 @@ const S = {
   brandTitle: { margin: 0, fontSize: 19, fontWeight: 700 },
   brandSub: { margin: "2px 0 0", fontSize: 13, color: "#94a3b8" },
   headerRight: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  viewToggle: {
+    display: "flex",
+    backgroundColor: "#111827",
+    border: "1px solid #334155",
+    borderRadius: 999,
+    padding: 3,
+  },
+  viewBtn: {
+    border: "none",
+    background: "transparent",
+    color: "#94a3b8",
+    fontSize: 12,
+    fontWeight: 600,
+    padding: "4px 10px",
+    borderRadius: 999,
+    cursor: "pointer",
+  },
+  viewBtnActive: {
+    border: "none",
+    background: "#10b981",
+    color: "#042f2e",
+    fontSize: 12,
+    fontWeight: 800,
+    padding: "4px 10px",
+    borderRadius: 999,
+    cursor: "pointer",
+  },
   walletPillBtn: {
     backgroundColor: "#111827",
     border: "1px solid #334155",
@@ -1531,7 +1691,7 @@ const S = {
   },
   mapEyebrow: { fontSize: 11, fontWeight: 800, color: "#059669", letterSpacing: 0.4 },
   mapTitle: { margin: "2px 0 0", fontSize: 16, fontWeight: 700 },
-  mapBadges: { display: "flex", gap: 6, flexWrap: "wrap" },
+  mapBadges: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" },
   badgeDark: {
     backgroundColor: "#0f172a",
     color: "#ffffff",
@@ -1540,35 +1700,33 @@ const S = {
     fontSize: 12,
     fontWeight: 600,
   },
-  badgeGreen: {
-    backgroundColor: "#dcfce7",
-    color: "#166534",
-    padding: "4px 10px",
+  gmapsBtn: {
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    textDecoration: "none",
+    padding: "5px 11px",
     borderRadius: 999,
     fontSize: 12,
     fontWeight: 700,
   },
-  mapCanvas: { position: "relative", height: 195, width: "100%", backgroundColor: "#f8fafc" },
-  mapSvg: { width: "100%", height: "100%", display: "block" },
-  pinLabel: {
-    position: "absolute",
-    backgroundColor: "#10b981",
-    color: "#ffffff",
-    fontSize: 11,
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: 6,
-    boxShadow: "0 2px 6px rgba(0,0,0,0.12)",
+  leafletBox: { height: 245, width: "100%", zIndex: 1 },
+  liveTripStrip: {
+    padding: "9px 18px",
+    backgroundColor: "#ecfdf5",
+    borderTop: "1px solid #a7f3d0",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    fontSize: 13,
   },
-  pinLabelDark: {
-    position: "absolute",
+  pinInline: {
     backgroundColor: "#0f172a",
     color: "#ffffff",
-    fontSize: 11,
-    fontWeight: 700,
-    padding: "3px 8px",
-    borderRadius: 6,
-    boxShadow: "0 2px 6px rgba(0,0,0,0.12)",
+    padding: "2px 7px",
+    borderRadius: 5,
+    fontWeight: 800,
   },
   compareBar: {
     padding: "12px 18px",

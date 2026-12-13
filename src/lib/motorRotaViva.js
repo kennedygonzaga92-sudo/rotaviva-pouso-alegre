@@ -6,11 +6,14 @@ export const CORREDORES_MAPA_PA = [
     distanciaKm: 11.5,
     tempoMin: 22,
     precoUber99Estimado: 29.9,
-    origemCoord: { x: 24, y: 34, bairro: "Bairro São Cristóvão" },
-    destinoCoord: { x: 82, y: 74, bairro: "Distrito Industrial" },
-    pontosIntermediarios: [
-      { x: 42, y: 45, nome: "Av. Vicente Simões" },
-      { x: 63, y: 60, nome: "Trevo Fernão Dias (BR-381)" },
+    origemCoord: { lat: -22.2485, lng: -45.9512, bairro: "Bairro São Cristóvão" },
+    destinoCoord: { lat: -22.2125, lng: -45.8885, bairro: "Distrito Industrial" },
+    waypointsFallback: [
+      [-22.2485, -45.9512],
+      [-22.2345, -45.9355],
+      [-22.2268, -45.9195],
+      [-22.2185, -45.9035],
+      [-22.2125, -45.8885],
     ],
   },
   {
@@ -20,10 +23,13 @@ export const CORREDORES_MAPA_PA = [
     distanciaKm: 6.5,
     tempoMin: 14,
     precoUber99Estimado: 21.5,
-    origemCoord: { x: 28, y: 72, bairro: "Bairro Fátima" },
-    destinoCoord: { x: 54, y: 42, bairro: "Centro / Praça Senador José Bento" },
-    pontosIntermediarios: [
-      { x: 40, y: 58, nome: "Av. Dr. Lisboa" },
+    origemCoord: { lat: -22.2152, lng: -45.9482, bairro: "Bairro Fátima" },
+    destinoCoord: { lat: -22.2296, lng: -45.9348, bairro: "Centro • Praça Senador José Bento" },
+    waypointsFallback: [
+      [-22.2152, -45.9482],
+      [-22.2215, -45.9422],
+      [-22.2262, -45.9381],
+      [-22.2296, -45.9348],
     ],
   },
   {
@@ -33,10 +39,13 @@ export const CORREDORES_MAPA_PA = [
     distanciaKm: 8.0,
     tempoMin: 28,
     precoUber99Estimado: 26.0,
-    origemCoord: { x: 54, y: 42, bairro: "Centro Comercial" },
-    destinoCoord: { x: 76, y: 28, bairro: "Jardim Guanabara / Santa Edwiges" },
-    pontosIntermediarios: [
-      { x: 62, y: 36, nome: "São João / Guadalupe" },
+    origemCoord: { lat: -22.2296, lng: -45.9348, bairro: "Centro Comercial" },
+    destinoCoord: { lat: -22.2388, lng: -45.9155, bairro: "Jardim Guanabara / Santa Edwiges" },
+    waypointsFallback: [
+      [-22.2296, -45.9348],
+      [-22.2335, -45.9278],
+      [-22.2364, -45.9212],
+      [-22.2388, -45.9155],
     ],
   },
 ];
@@ -51,6 +60,34 @@ export function obterCorredorMapa(nomeRota = "") {
     CORREDORES_MAPA_PA.find((c) => normalizado.includes(c.matchNome.toLowerCase())) ||
     CORREDORES_MAPA_PA[0]
   );
+}
+
+export function gerarLinkGoogleMaps(origemCoord, destinoCoord) {
+  const o = `${origemCoord.lat},${origemCoord.lng}`;
+  const d = `${destinoCoord.lat},${destinoCoord.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=driving`;
+}
+
+export async function buscarRotaRuaOSRM(corredor) {
+  const oLngLat = `${corredor.origemCoord.lng},${corredor.origemCoord.lat}`;
+  const dLngLat = `${corredor.destinoCoord.lng},${corredor.destinoCoord.lat}`;
+  const url = `https://router.project-osrm.org/route/v1/driving/${oLngLat};${dLngLat}?overview=full&geometries=geojson`;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!resp.ok) return corredor.waypointsFallback;
+    const json = await resp.json();
+    const coords = json?.routes?.[0]?.geometry?.coordinates;
+    if (Array.isArray(coords) && coords.length > 1) {
+      return coords.map(([lng, lat]) => [lat, lng]);
+    }
+    return corredor.waypointsFallback;
+  } catch {
+    return corredor.waypointsFallback;
+  }
 }
 
 export function gerarPinEmbarque() {
