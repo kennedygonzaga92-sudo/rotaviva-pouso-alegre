@@ -1,3 +1,1 @@
 tipo,nome_ou_loja,bairro_origem,bairro_destino,horarios,valor_pix_combinado,status,observacoes
-passageiro,Fulano,Bairro A,Bairro B,07h00 / 18h00,R$ XX combinado,novo,seg a sex
-lojista,Loja X,Centro,Bairro Y,14h00 / 17h30,R$ XX pacote,novo,PIX combinado
