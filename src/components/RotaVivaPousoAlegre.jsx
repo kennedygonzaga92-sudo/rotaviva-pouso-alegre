@@ -903,6 +903,13 @@ export default function RotaVivaPousoAlegre() {
           >
             4. Campanhas PA
           </button>
+          <button
+            type="button"
+            onClick={() => setAbaAtiva("ia")}
+            style={abaAtiva === "ia" ? S.tabActive : S.tab}
+          >
+            5. IA RotaViva
+          </button>
         </nav>
 
         {feedback && (
