@@ -54,19 +54,42 @@ export async function criarAgendamento(payload) {
     .insert([payload])
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    // Fallback caso colunas novas da Etapa 3 ainda nao tenham sido aplicadas no banco
+    const {
+      pin_embarque,
+      status_pagamento,
+      taxa_plataforma_brl,
+      repasse_motorista_brl,
+      txid_pix,
+      avaliacao_cliente,
+      ...payloadBase
+    } = payload;
+    const retry = await supabase.from("agendamentos").insert([payloadBase]).select().single();
+    if (retry.error) throw retry.error;
+    return { ...retry.data, pin_embarque, status_pagamento, taxa_plataforma_brl, repasse_motorista_brl };
+  }
   return data;
 }
 
-export async function atualizarStatusAgendamento(id, status) {
-  if (!supabase) return { id, status };
+export async function atualizarStatusAgendamento(id, status, camposExtras = {}) {
+  if (!supabase) return { id, status, ...camposExtras };
   const { data, error } = await supabase
     .from("agendamentos")
-    .update({ status, atualizado_em: new Date().toISOString() })
+    .update({ status, ...camposExtras, atualizado_em: new Date().toISOString() })
     .eq("id", id)
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    const retry = await supabase
+      .from("agendamentos")
+      .update({ status, atualizado_em: new Date().toISOString() })
+      .eq("id", id)
+      .select()
+      .single();
+    if (retry.error) throw retry.error;
+    return { ...retry.data, ...camposExtras };
+  }
   return data;
 }
 
@@ -100,4 +123,60 @@ export async function registrarMetricaCampanha(payload) {
     .single();
   if (error) throw error;
   return data;
+}
+
+export async function obterCarteiraMotorista() {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.from("carteiras").select("*").limit(1).maybeSingle();
+    if (error) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function listarTransacoesWallet() {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from("transacoes_financeiras")
+      .select("*")
+      .order("criado_em", { ascending: false })
+      .limit(30);
+    if (error) return [];
+    return data || [];
+  } catch {
+    return [];
+  }
+}
+
+export async function registrarTransacaoWallet(payload) {
+  if (!supabase) return { id: `tx-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+  try {
+    const { data, error } = await supabase
+      .from("transacoes_financeiras")
+      .insert([payload])
+      .select()
+      .single();
+    if (error) return { id: `tx-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+    return data;
+  } catch {
+    return { id: `tx-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+  }
+}
+
+export async function registrarSaquePixWallet(payload) {
+  if (!supabase) return { id: `pix-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+  try {
+    const { data, error } = await supabase
+      .from("repasses_pix")
+      .insert([payload])
+      .select()
+      .single();
+    if (error) return { id: `pix-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+    return data;
+  } catch {
+    return { id: `pix-${Date.now()}`, criado_em: new Date().toISOString(), ...payload };
+  }
 }

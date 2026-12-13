@@ -1,3 +1,90 @@
+export const CORREDORES_MAPA_PA = [
+  {
+    id: "sao-cristovao-di",
+    matchNome: "Sao Cristovao",
+    label: "São Cristóvão → Distrito Industrial",
+    distanciaKm: 11.5,
+    tempoMin: 22,
+    precoUber99Estimado: 29.9,
+    origemCoord: { x: 24, y: 34, bairro: "Bairro São Cristóvão" },
+    destinoCoord: { x: 82, y: 74, bairro: "Distrito Industrial" },
+    pontosIntermediarios: [
+      { x: 42, y: 45, nome: "Av. Vicente Simões" },
+      { x: 63, y: 60, nome: "Trevo Fernão Dias (BR-381)" },
+    ],
+  },
+  {
+    id: "fatima-centro",
+    matchNome: "Fatima",
+    label: "Fátima → Centro / Polos de Serviço",
+    distanciaKm: 6.5,
+    tempoMin: 14,
+    precoUber99Estimado: 21.5,
+    origemCoord: { x: 28, y: 72, bairro: "Bairro Fátima" },
+    destinoCoord: { x: 54, y: 42, bairro: "Centro / Praça Senador José Bento" },
+    pontosIntermediarios: [
+      { x: 40, y: 58, nome: "Av. Dr. Lisboa" },
+    ],
+  },
+  {
+    id: "coletas-comerciais",
+    matchNome: "Coletas",
+    label: "Coletas & Entregas Comerciais PA",
+    distanciaKm: 8.0,
+    tempoMin: 28,
+    precoUber99Estimado: 26.0,
+    origemCoord: { x: 54, y: 42, bairro: "Centro Comercial" },
+    destinoCoord: { x: 76, y: 28, bairro: "Jardim Guanabara / Santa Edwiges" },
+    pontosIntermediarios: [
+      { x: 62, y: 36, nome: "São João / Guadalupe" },
+    ],
+  },
+];
+
+export function obterCorredorMapa(nomeRota = "") {
+  const normalizado = String(nomeRota)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  return (
+    CORREDORES_MAPA_PA.find((c) => normalizado.includes(c.matchNome.toLowerCase())) ||
+    CORREDORES_MAPA_PA[0]
+  );
+}
+
+export function gerarPinEmbarque() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export function gerarPayloadPixCopiaCola({ valorBrl = 0, clienteNome = "Cliente", txid = "" }) {
+  const valorFormatado = Number(valorBrl || 0).toFixed(2);
+  const idLimpo = (txid || `RVPA${Date.now()}`).replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+  const nomeLimpo = String(clienteNome || "ROTAVIVA PA")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .slice(0, 18);
+  return `00020126580014BR.GOV.BCB.PIX0136rotaviva.pousoalegre@pix.com.br520400005303986540${valorFormatado.length}${valorFormatado}5802BR5918${nomeLimpo}6013POUSO ALEGRE62140510${idLimpo}6304A1B2`;
+}
+
+export function calcularSplitUberWallet(valorBrutoBrl = 0, custoOperacionalBrl = 0, taxaPlataformaPct = 8) {
+  const bruto = Number(valorBrutoBrl || 0);
+  const custo = Number(custoOperacionalBrl || 0);
+  const taxaPlataforma = Number(((bruto * Number(taxaPlataformaPct)) / 100).toFixed(2));
+  const repasseCarteira = Number(Math.max(0, bruto - taxaPlataforma).toFixed(2));
+  const lucroRealMotorista = Number((repasseCarteira - custo).toFixed(2));
+
+  return {
+    valorBrutoBrl: Number(bruto.toFixed(2)),
+    taxaPlataformaPct: Number(taxaPlataformaPct),
+    taxaPlataformaBrl: taxaPlataforma,
+    repasseCarteiraBrl: repasseCarteira,
+    custoOperacionalBrl: Number(custo.toFixed(2)),
+    lucroRealMotoristaBrl: lucroRealMotorista,
+  };
+}
+
 export function calcularCustoDeslocamento({
   distanciaKm = 10,
   desvioKm = 2,
@@ -54,7 +141,7 @@ export function simularViabilidadeRota({
 
   const margemMinimaPct = Number(plano?.margem_minima_pct ?? 25);
   const precoBasePlano = Number(plano?.preco_brl ?? 22);
-  const referenciaAvulsa = Number(plano?.referencia_corrida_avulsa_brl ?? precoBasePlano * 1.25);
+  const referenciaAvulsa = Number(plano?.referencia_corrida_avulsa_brl ?? precoBasePlano * 1.35);
 
   const receitaTotal =
     receitaTotalPrevistaBrl !== null
@@ -63,6 +150,7 @@ export function simularViabilidadeRota({
       ? precoBasePlano * Math.max(1, Number(volumesAgendados))
       : precoBasePlano * Math.max(1, Number(ocupacaoPassageiros));
 
+  const splitWallet = calcularSplitUberWallet(receitaTotal, custoDetalhado.custoTotal, 8);
   const lucroLiquidoEstimado = receitaTotal - custoDetalhado.custoTotal;
   const margemRealPct = receitaTotal > 0 ? (lucroLiquidoEstimado / receitaTotal) * 100 : 0;
 
@@ -71,6 +159,7 @@ export function simularViabilidadeRota({
       ? Math.max(0, ((referenciaAvulsa - precoBasePlano) / referenciaAvulsa) * 100)
       : 0;
 
+  const economiaReaisCliente = Math.max(0, referenciaAvulsa - precoBasePlano);
   const dentroDaMargemMinima = margemRealPct >= margemMinimaPct && lucroLiquidoEstimado > 0;
 
   return {
@@ -80,12 +169,15 @@ export function simularViabilidadeRota({
     lucroLiquidoEstimado: Number(lucroLiquidoEstimado.toFixed(2)),
     margemRealPct: Number(margemRealPct.toFixed(1)),
     margemMinimaPct,
+    referenciaAvulsa: Number(referenciaAvulsa.toFixed(2)),
     economiaClientePct: Number(economiaClientePct.toFixed(1)),
+    economiaReaisCliente: Number(economiaReaisCliente.toFixed(2)),
+    splitWallet,
     excedeCapacidadePassageiros: Number(ocupacaoPassageiros) > capPass,
     excedeCapacidadeVolumes: Number(volumesAgendados) > capVol,
     dentroDaMargemMinima,
     recomendacao: dentroDaMargemMinima
-      ? "Aprovado: operacao com vantagem para o cliente e margem saudavel."
+      ? "Aprovado: tarifa competitiva frente a Uber/99 e margem saudavel na carteira."
       : "Atencao: aumentar ocupacao/encaixe, ajustar tarifa ou revisar horario antes de confirmar.",
   };
 }
@@ -133,6 +225,8 @@ export function calcularAgendaComExcecoes(agendamentos = [], excecoesHoje = []) 
 
     return {
       ...ag,
+      pin_embarque: ag.pin_embarque || "4829",
+      status_pagamento: ag.status_pagamento || "pendente",
       excecaoAplicada: excecao,
       horarioEfetivoIda,
       passageirosContabilizados,
