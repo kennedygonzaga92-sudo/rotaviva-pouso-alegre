@@ -463,6 +463,16 @@ export default function RotaVivaPousoAlegre() {
   const [contatosCampanha, setContatosCampanha] = useState("12");
   const [fechamentosCampanha, setFechamentosCampanha] = useState("2");
   const [receitaCampanha, setReceitaCampanha] = useState("190");
+  const [perguntaIa, setPerguntaIa] = useState("");
+  const [enviandoIa, setEnviandoIa] = useState(false);
+  const [mensagensIa, setMensagensIa] = useState([
+    {
+      id: "ia-welcome",
+      autor: "ia",
+      origem: "Copiloto RotaViva PA",
+      texto: "Ola! Sou a IA do RotaViva Pouso Alegre. Posso ajudar voce (motorista ou passageiro) com tarifas vs. Uber/99, lucro na carteira, PIN de embarque, excecoes de rota ou mensagens prontas de WhatsApp.",
+    },
+  ]);
 
   useEffect(() => {
     async function carregarDados() {
@@ -751,6 +761,52 @@ export default function RotaVivaPousoAlegre() {
       saldo_disponivel_brl: Number((Number(prev.saldo_disponivel_brl || 0) - valor).toFixed(2)),
     }));
     setFeedback(`Transferencia PIX de ${brl(valor)} enviada na hora! Comprovante: ${e2e.slice(0, 16)}...`);
+  }
+
+  async function handleEnviarPerguntaIa(eOrPrompt) {
+    if (eOrPrompt && typeof eOrPrompt.preventDefault === "function") {
+      eOrPrompt.preventDefault();
+    }
+    const textoPergunta =
+      typeof eOrPrompt === "string" ? eOrPrompt : perguntaIa.trim();
+    if (!textoPergunta) return;
+
+    const msgUsuario = {
+      id: "u-" + Date.now(),
+      autor: "user",
+      texto: textoPergunta,
+    };
+    setMensagensIa((prev) => [...prev, msgUsuario]);
+    if (typeof eOrPrompt !== "string") setPerguntaIa("");
+    setEnviandoIa(true);
+
+    try {
+      const respIa = await consultarCopilotoIa({
+        pergunta: textoPergunta,
+        modo: modoVisualizacao,
+        contexto: {
+          rota: rotaSelecionada,
+          plano: planoSelecionado,
+          simulacao,
+          corridaAtiva: corridaAtivaMapa,
+          carteira,
+          ganhosHoje: ganhosHojeWallet,
+        },
+        historico: mensagensIa,
+      });
+
+      setMensagensIa((prev) => [
+        ...prev,
+        {
+          id: "ia-" + (Date.now() + 1),
+          autor: "ia",
+          origem: respIa.origem,
+          texto: respIa.texto,
+        },
+      ]);
+    } finally {
+      setEnviandoIa(false);
+    }
   }
 
   async function handleRegistrarCampanha(e) {
@@ -1458,6 +1514,93 @@ export default function RotaVivaPousoAlegre() {
             </div>
           </div>
         )}
+
+        {abaAtiva === "ia" && (
+          <div style={S.card}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div>
+                <h2 style={S.cardTitle}>IA RotaViva • Copiloto Motorista & Passageiro</h2>
+                <p style={S.cardDesc}>
+                  Assistente inteligente conectado as rotas de Pouso Alegre, PIN de embarque, carteira PIX e comparativo vs. Uber/99.
+                </p>
+              </div>
+              <span style={S.badgeGreen}>Modo ativo: {modoVisualizacao.toUpperCase()}</span>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+              {[
+                { label: "Gerar msg WhatsApp + PIN", prompt: "Gerar mensagem de WhatsApp com PIN e PIX" },
+                { label: "Comparar tarifa vs Uber/99", prompt: "Quanto o cliente economiza comparado com Uber e 99?" },
+                { label: "Analisar lucro e carteira", prompt: "Como esta meu lucro, taxa e meta diaria na carteira?" },
+                { label: "Regra: nao vai na volta", prompt: "O passageiro avisou que nao vai na volta hoje, como fica?" },
+              ].map((atalho) => (
+                <button
+                  key={atalho.label}
+                  type="button"
+                  style={S.btnGhost}
+                  onClick={() => handleEnviarPerguntaIa(atalho.prompt)}
+                >
+                  {atalho.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 380, overflowY: "auto", marginBottom: 14, padding: 12, backgroundColor: "#f8fafc", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+              {mensagensIa.map((m) => (
+                <div
+                  key={m.id}
+                  style={{
+                    alignSelf: m.autor === "user" ? "flex-end" : "flex-start",
+                    maxWidth: "88%",
+                    backgroundColor: m.autor === "user" ? "#0f172a" : "#ffffff",
+                    color: m.autor === "user" ? "#ffffff" : "#0f172a",
+                    border: m.autor === "user" ? "none" : "1px solid #cbd5e1",
+                    borderRadius: 12,
+                    padding: "10px 14px",
+                    fontSize: 13,
+                    whiteSpace: "pre-line",
+                  }}
+                >
+                  {m.autor === "ia" && (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: "#059669" }}>{m.origem}</span>
+                      <button
+                        type="button"
+                        style={{ border: "none", background: "transparent", color: "#2563eb", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                        onClick={() => {
+                          navigator.clipboard?.writeText(m.texto);
+                          setFeedback("Resposta copiada para a area de transferencia!");
+                        }}
+                      >
+                        Copiar
+                      </button>
+                    </div>
+                  )}
+                  <div>{m.texto}</div>
+                </div>
+              ))}
+              {enviandoIa && (
+                <div style={{ fontSize: 12, color: "#047857", fontWeight: 700 }}>
+                  IA analisando rota, carteira e contexto de Pouso Alegre...
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleEnviarPerguntaIa} style={{ display: "flex", gap: 8 }}>
+              <input
+                type="text"
+                placeholder="Pergunte algo para o motorista ou passageiro (ex.: gerar mensagem WhatsApp, calcular lucro, comparar com Uber)..."
+                value={perguntaIa}
+                onChange={(e) => setPerguntaIa(e.target.value)}
+                style={{ ...S.input, marginTop: 0 }}
+              />
+              <button type="submit" disabled={enviandoIa} style={S.btnPrimary}>
+                Perguntar
+              </button>
+            </form>
+          </div>
+        )}
+
       </main>
     </div>
   );
