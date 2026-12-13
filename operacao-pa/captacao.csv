@@ -1,3 +1,3 @@
 tipo,nome_ou_loja,bairro_origem,bairro_destino,horarios,valor_pix_combinado,status,observacoes
-passageiro,Contato Real,Jardim Sao Joao,Centro,07h15 / 18h15,a combinar,negociando,ida e volta seg a sex
-lojista,Comercio Exemplo,Centro,Bairro Destino,14h30 / 17h30,a combinar,novo,PIX combinado
+passageiro,Contato Real,Jardim Sao Joao,Centro,07h15 / 18h15,a combinar,fechado,ida e volta seg a sex
+lojista,Comercio Exemplo,Centro,Bairro Destino,14h30 / 17h30,R$ 120 semana,negociando,PIX combinado
