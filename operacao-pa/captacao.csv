@@ -3,5 +3,6 @@ passageiro,Contato Real,Jardim Sao Joao,Centro,07h15 / 18h15,a combinar,fechado,
 lojista,Comercio Exemplo,Centro,Bairro Destino,14h30 / 17h30,R$ 120 semana,fechado,PIX combinado
 passageiro,Novo Passageiro,Jardim Sao Joao,Centro,07h30 / 18h00,R$ 90 semana,fechado,ida e volta
 lojista,Comercio PA,Centro,Bairro Sul,14h00 / 17h00,R$ 100 semana,fechado,PIX combinado
-passageiro,Passageiro PA,Jardim Guadalupe,Centro,07h20 / 18h10,R$ 85 semana,negociando,ida e volta
-lojista,Loja Jardim PA,Jardim Sao Joao,Centro,14h30 / 17h30,a combinar,novo,PIX combinado
+passageiro,Passageiro PA,Jardim Guadalupe,Centro,07h20 / 18h10,R$ 85 semana,fechado,ida e volta
+lojista,Loja Jardim PA,Jardim Sao Joao,Centro,14h30 / 17h30,R$ 110 semana,negociando,PIX combinado
+passageiro,Passageiro Centro,Centro,Jardim Sao Joao,07h30 / 18h15,a combinar,novo,ida e volta
