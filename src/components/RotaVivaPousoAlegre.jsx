@@ -930,7 +930,7 @@ export default function RotaVivaPousoAlegre() {
                   {pixCheckoutModal.clienteNome} — {brl(pixCheckoutModal.valorBrl)}
                 </h3>
                 <p style={S.pixSub}>
-                  Repasse liquido para sua carteira apos taxa operacional (8%):{" "}
+                  Repasse liquido para sua carteira apos taxa operacional (5%):{" "}
                   <strong>{brl(pixCheckoutModal.repasseMotoristaBrl)}</strong>
                 </p>
               </div>
@@ -1082,7 +1082,7 @@ export default function RotaVivaPousoAlegre() {
                     <strong style={S.kpiValue}>{brl(simulacao.receitaTotal)}</strong>
                   </div>
                   <div style={S.kpiBox}>
-                    <span style={S.kpiLabel}>Taxa Plataforma (8%)</span>
+                    <span style={S.kpiLabel}>Taxa Plataforma (5%)</span>
                     <strong style={S.kpiValue}>-{brl(simulacao.splitWallet.taxaPlataformaBrl)}</strong>
                   </div>
                   <div style={{ ...S.kpiBox, borderColor: "#a7f3d0", background: "#ecfdf5" }}>
@@ -1377,7 +1377,7 @@ export default function RotaVivaPousoAlegre() {
                       <strong>{brl(reciboSelecionado.valor_bruto_brl)}</strong>
                     </div>
                     <div style={S.receiptRow}>
-                      <span>Taxa Operacional Plataforma (8%):</span>
+                      <span>Taxa Operacional Plataforma (5%):</span>
                       <span>-{brl(reciboSelecionado.taxa_brl)}</span>
                     </div>
                     <div style={{ ...S.receiptRow, borderTop: "1px solid #cbd5e1", paddingTop: 6 }}>
@@ -1558,7 +1558,7 @@ export default function RotaVivaPousoAlegre() {
                   key={m.id}
                   style={{
                     alignSelf: m.autor === "user" ? "flex-end" : "flex-start",
-                    maxWidth: "88%",
+                    maxWidth: "85%",
                     backgroundColor: m.autor === "user" ? "#0f172a" : "#ffffff",
                     color: m.autor === "user" ? "#ffffff" : "#0f172a",
                     border: m.autor === "user" ? "none" : "1px solid #cbd5e1",

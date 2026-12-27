@@ -105,7 +105,7 @@ export function gerarPayloadPixCopiaCola({ valorBrl = 0, clienteNome = "Cliente"
   return `00020126580014BR.GOV.BCB.PIX0136rotaviva.pousoalegre@pix.com.br520400005303986540${valorFormatado.length}${valorFormatado}5802BR5918${nomeLimpo}6013POUSO ALEGRE62140510${idLimpo}6304A1B2`;
 }
 
-export function calcularSplitUberWallet(valorBrutoBrl = 0, custoOperacionalBrl = 0, taxaPlataformaPct = 8) {
+export function calcularSplitUberWallet(valorBrutoBrl = 0, custoOperacionalBrl = 0, taxaPlataformaPct = 5) {
   const bruto = Number(valorBrutoBrl || 0);
   const custo = Number(custoOperacionalBrl || 0);
   const taxaPlataforma = Number(((bruto * Number(taxaPlataformaPct)) / 100).toFixed(2));

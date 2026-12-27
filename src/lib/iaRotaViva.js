@@ -84,7 +84,7 @@ export function gerarRespostaIaLocal({
     return [
       `Raio-X Financeiro • Carteira RotaViva:`,
       `• Saldo disponivel para PIX imediato: ${saldoDisp} | Acumulado no extrato: ${brl(ganhosHoje)} (Meta diaria: ${meta}).`,
-      `• Na simulacao atual (${brl(split.valorBrutoBrl)} bruto): taxa operacional fixa de 8% = -${brl(split.taxaPlataformaBrl)}, repasse na carteira = ${brl(split.repasseCarteiraBrl)} e lucro estimado apos custo operacional = ${brl(split.lucroRealMotoristaBrl)}.`,
+      `• Na simulacao atual (${brl(split.valorBrutoBrl)} bruto): taxa operacional fixa de 5% = -${brl(split.taxaPlataformaBrl)}, repasse na carteira = ${brl(split.repasseCarteiraBrl)} e lucro estimado apos custo operacional = ${brl(split.lucroRealMotoristaBrl)}.`,
       `• Dica para subir a margem: agrupe passageiros ou volumes no mesmo corredor de Pouso Alegre para diluir o custo fixo por km.`,
     ].join("\n");
   }
