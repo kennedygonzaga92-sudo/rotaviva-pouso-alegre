@@ -1,9 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import RotaVivaPousoAlegre from "./components/RotaVivaPousoAlegre.jsx";
+import AppShell from "./components/AppShell.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <RotaVivaPousoAlegre />
+    <AppShell />
   </React.StrictMode>
 );
