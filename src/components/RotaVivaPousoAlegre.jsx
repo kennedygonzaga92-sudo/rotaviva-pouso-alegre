@@ -1302,7 +1302,7 @@ export default function RotaVivaPousoAlegre() {
                     <div style={{ ...S.progressFill, width: `${progressoMetaPct}%` }} />
                   </div>
                   <span style={S.goalHint}>
-                    Taxa operacional fixa de apenas 8% (contra 25% a 40% nos apps tradicionais).
+                    Taxa operacional fixa de apenas 5% (contra 25% a 40% nos apps tradicionais).
                   </span>
                 </div>
               </div>
