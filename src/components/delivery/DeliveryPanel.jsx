@@ -105,6 +105,11 @@ export default function DeliveryPanel({ onSolicitarEnvio }) {
           className="w-full px-4 py-3 rounded-xl bg-gray-100 text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
 
+        <div className="flex items-center justify-between text-xs text-gray-600 bg-emerald-50/70 px-3 py-2 rounded-xl">
+          <span>Distância est.: ~{cotacao.distanciaKm} km</span>
+          <span>Tempo est.: ~{cotacao.duracaoMin} min</span>
+        </div>
+
         <div className="flex items-center justify-between text-xs text-gray-500 bg-gray-50 px-3 py-2 rounded-xl">
           <span>Taxa RotaViva (5%): R$ {taxaPlataforma.toFixed(2).replace('.', ',')}</span>
           <span className="font-semibold text-emerald-700">
