@@ -1,46 +1,69 @@
 {
+  "atualizadoEm": "2026-12-28",
   "zonas": [
     {
-      "id": "marco",
-      "label": "Principais & Saúde (Ordem Atual)"
+      "id": "centro",
+      "nome": "Centro"
     },
     {
-      "id": "central",
-      "label": "Região Central"
+      "id": "sao-cristovao",
+      "nome": "São Cristóvão"
+    },
+    {
+      "id": "distrito-industrial",
+      "nome": "Distrito Industrial"
+    },
+    {
+      "id": "fatima",
+      "nome": "Fátima"
+    },
+    {
+      "id": "jardim-sao-joao",
+      "nome": "Jardim São João"
+    },
+    {
+      "id": "jardim-guadalupe",
+      "nome": "Jardim Guadalupe"
     },
     {
       "id": "norte",
-      "label": "Zona Norte"
+      "nome": "Zona Norte"
     },
     {
       "id": "sul",
-      "label": "Zona Sul"
-    },
-    {
-      "id": "leste",
-      "label": "Zona Leste"
-    },
-    {
-      "id": "oeste",
-      "label": "Zona Oeste"
-    },
-    {
-      "id": "industrial",
-      "label": "Polos Industriais & Rodovias"
-    },
-    {
-      "id": "rural",
-      "label": "Bairros Rurais & Distritos"
+      "nome": "Zona Sul"
     }
   ],
   "locais": [
     {
-      "id": "centro-praca",
-      "nome": "Centro (Praça Senador José Bento)",
-      "zona": "marco",
-      "ordem": 1,
-      "lat": -22.2305,
-      "lng": -45.9364
+      "slug": "centro-praca",
+      "nome": "Praça Senador José Bento",
+      "zonaId": "centro",
+      "coords": {
+        "lat": -22.2301,
+        "lng": -45.9364
+      },
+      "tipo": "referencia"
+    },
+    {
+      "slug": "distrito-industrial-acesso",
+      "nome": "Acesso Distrito Industrial",
+      "zonaId": "distrito-industrial",
+      "coords": {
+        "lat": -22.265,
+        "lng": -45.915
+      },
+      "tipo": "rota"
+    },
+    {
+      "slug": "sao-cristovao-corredor",
+      "nome": "Corredor São Cristóvão",
+      "zonaId": "sao-cristovao",
+      "coords": {
+        "lat": -22.224,
+        "lng": -45.948
+      },
+      "tipo": "corredor"
     }
   ]
 }
