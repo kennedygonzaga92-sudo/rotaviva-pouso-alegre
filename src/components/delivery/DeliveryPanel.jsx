@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LOCAIS_SALVOS_PA } from '../../data/pousoAlegreData';
+import { ZONAS_PA, LOCAIS_POUSO_ALEGRE, calcularPrecoRotaViva } from '../../data/locaisPousoAlegre';
 
 export default function DeliveryPanel({ onSolicitarEnvio }) {
   const [tipo, setTipo] = useState('enviar');
@@ -75,7 +75,7 @@ export default function DeliveryPanel({ onSolicitarEnvio }) {
         />
 
         <datalist id="locais-pa-envios">
-          {LOCAIS_SALVOS_PA.map((local) => (
+          {LOCAIS_POUSO_ALEGRE.map((local) => (
             <option key={local.id} value={local.nome} />
           ))}
         </datalist>
