@@ -41,19 +41,46 @@ export default function AppShell() {
             <div className="lg:col-span-5">
               {abaAtiva === 'viagem' ? (
                 <RidePanel
-                  onSolicitarCorrida={(dados) =>
+                  onPreviewRota={(dados) =>
+                    setSolicitacaoExterna({
+                      ...dados,
+                      confirmada: false,
+                      ts: Date.now(),
+                    })
+                  }
+                  onSolicitarCorrida={(dados) => {
+                    setSolicitacaoExterna({
+                      origem: dados.origem,
+                      destino: dados.destino,
+                      origemCoord: dados.origemCoord || null,
+                      destinoCoord: dados.destinoCoord || null,
+                      distanciaKm: dados.distanciaKm ?? null,
+                      tempoEstimadoMin: dados.tempoEstimadoMin ?? null,
+                      valor: dados.valor,
+                      tipo: dados.categoria?.nome || 'Viagem',
+                      confirmada: true,
+                      ts: Date.now(),
+                    });
                     mostrarAviso(
                       `Solicitação ${dados.categoria.nome} criada: ${dados.origem} → ${dados.destino} (R$ ${dados.valor.toFixed(2).replace('.', ',')}).`
-                    )
-                  }
+                    );
+                  }}
                 />
               ) : (
                 <DeliveryPanel
-                  onSolicitarEnvio={(dados) =>
+                  onSolicitarEnvio={(dados) => {
+                    setSolicitacaoExterna({
+                      origem: dados.remetente,
+                      destino: dados.destinatario,
+                      valor: dados.valor,
+                      tipo: dados.tipo || 'Envio',
+                      confirmada: true,
+                      ts: Date.now(),
+                    });
                     mostrarAviso(
                       `Envio solicitado (${dados.tipo}): ${dados.remetente} → ${dados.destinatario} (R$ ${dados.valor.toFixed(2).replace('.', ',')}).`
-                    )
-                  }
+                    );
+                  }}
                 />
               )}
             </div>
