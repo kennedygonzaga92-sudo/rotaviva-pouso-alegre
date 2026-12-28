@@ -523,10 +523,32 @@ export default function RotaVivaPousoAlegre({ solicitacaoExterna }) {
   );
 
   const corredorMapaAtivo = useMemo(() => {
+    const base = obterCorredorMapa(rotaSelecionada?.nome || "");
     if (solicitacaoExterna?.origem && solicitacaoExterna?.destino) {
-      return obterCorredorMapa(`${solicitacaoExterna.origem} ${solicitacaoExterna.destino}`);
+      const corredorTexto = obterCorredorMapa(`${solicitacaoExterna.origem} ${solicitacaoExterna.destino}`);
+      const o = solicitacaoExterna.origemCoord;
+      const d = solicitacaoExterna.destinoCoord;
+      if (o?.lat != null && o?.lng != null && d?.lat != null && d?.lng != null) {
+        const pontos = [
+          [Number(o.lat), Number(o.lng)],
+          [(Number(o.lat) + Number(d.lat)) / 2, (Number(o.lng) + Number(d.lng)) / 2],
+          [Number(d.lat), Number(d.lng)],
+        ];
+        return {
+          ...(corredorTexto || base || {}),
+          id: "dinamico-externo",
+          nome: `${solicitacaoExterna.origem} -> ${solicitacaoExterna.destino}`,
+          origem: solicitacaoExterna.origem,
+          destino: solicitacaoExterna.destino,
+          distanciaKm: solicitacaoExterna.distanciaKm ?? corredorTexto?.distanciaKm ?? base?.distanciaKm,
+          tempoEstimadoMin: solicitacaoExterna.tempoEstimadoMin ?? corredorTexto?.tempoEstimadoMin ?? base?.tempoEstimadoMin,
+          pontos,
+          coords: pontos,
+        };
+      }
+      if (corredorTexto) return corredorTexto;
     }
-    return obterCorredorMapa(rotaSelecionada?.nome || "");
+    return base;
   }, [rotaSelecionada, solicitacaoExterna]);
 
   const simulacao = useMemo(
