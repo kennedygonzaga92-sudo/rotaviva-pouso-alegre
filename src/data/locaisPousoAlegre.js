@@ -1,55 +1,31 @@
+import locaisJson from "./locais.json";
+
+const ZONA_MAP = {
+  centro: "central",
+  "sao-cristovao": "marco",
+  "distrito-industrial": "industrial",
+  fatima: "marco",
+  "jardim-sao-joao": "sul",
+  "jardim-guadalupe": "sul",
+  norte: "norte",
+  sul: "sul",
+};
+
 export const ZONAS_PA = [
   { id: "marco", label: "Principais & Saúde (Ordem Atual)" },
-  { id: "central", label: "Região Central" },
-  { id: "norte", label: "Zona Norte" },
-  { id: "sul", label: "Zona Sul" },
-  { id: "leste", label: "Zona Leste" },
-  { id: "oeste", label: "Zona Oeste" },
-  { id: "industrial", label: "Polos Industriais & Rodovias" },
-  { id: "rural", label: "Bairros Rurais & Distritos" },
+  ...locaisJson.zonas
+    .filter((z) => z.id !== "centro")
+    .map((z) => ({ id: z.id, label: z.nome })),
 ];
 
-export const LOCAIS_POUSO_ALEGRE = [
-  { id: "centro-praca", nome: "Centro (Praça Senador José Bento)", zona: "marco", ordem: 1, lat: -22.2305, lng: -45.9364 },
-  { id: "distrito-industrial", nome: "Distrito Industrial", zona: "marco", ordem: 2, lat: -22.256, lng: -45.908 },
-  { id: "sao-cristovao", nome: "São Cristóvão", zona: "marco", ordem: 3, lat: -22.218, lng: -45.928 },
-  { id: "fatima", nome: "Bairro Fátima", zona: "marco", ordem: 4, lat: -22.237, lng: -45.939 },
-  { id: "rodoviaria", nome: "Rodoviária de Pouso Alegre", zona: "marco", ordem: 5, lat: -22.2258, lng: -45.9438 },
-  { id: "hcsl", nome: "Hospital das Clínicas Samuel Libânio", zona: "marco", ordem: 6, lat: -22.2279, lng: -45.9329 },
-
-  { id: "centro", nome: "Centro", zona: "central" },
-  { id: "sao-geraldo", nome: "São Geraldo", zona: "central" },
-  { id: "santa-clara", nome: "Santa Clara", zona: "central" },
-  { id: "nossa-senhora-aparecida", nome: "Nossa Senhora Aparecida", zona: "central" },
-  { id: "ijoa", nome: "IJÓA", zona: "central" },
-
-  { id: "jardim-paraiso", nome: "Jardim Paraíso", zona: "norte" },
-  { id: "morumbi", nome: "Morumbi", zona: "norte" },
-  { id: "vergani", nome: "Jardim Vergani", zona: "norte" },
-  { id: "cidade-jardim", nome: "Cidade Jardim", zona: "norte" },
-  { id: "santa-edwiges", nome: "Santa Edwiges", zona: "norte" },
-
-  { id: "sao-joao", nome: "Jardim São João", zona: "sul" },
-  { id: "jardim-guadalupe", nome: "Jardim Guadalupe", zona: "sul" },
-  { id: "inhacidade", nome: "Inhacidade", zona: "sul" },
-  { id: "boa-vista", nome: "Boa Vista", zona: "sul" },
-
-  { id: "aeroporto", nome: "Jardim Aeroporto", zona: "leste" },
-  { id: "vila-rica", nome: "Vila Rica", zona: "leste" },
-  { id: "ouro-verde", nome: "Ouro Verde", zona: "leste" },
-
-  { id: "medicilandia", nome: "Medicilândia", zona: "oeste" },
-  { id: "pimenta", nome: "Pimenta", zona: "oeste" },
-  { id: "novo-horizonte", nome: "Novo Horizonte", zona: "oeste" },
-
-  { id: "br-459", nome: "Rodovia BR-459", zona: "industrial" },
-  { id: "fernao-dias", nome: "Rodovia Fernão Dias (BR-381)", zona: "industrial" },
-  { id: "polo-logistico", nome: "Polo Logístico / Galpões", zona: "industrial" },
-
-  { id: "caique", nome: "Caique", zona: "rural" },
-  { id: "pantano", nome: "Pântano", zona: "rural" },
-  { id: "sao-jose-do-pantano", nome: "São José do Pântano", zona: "rural" },
-];
+export const LOCAIS_POUSO_ALEGRE = locaisJson.locais.map((item, i) => ({
+  id: item.slug,
+  nome: item.nome,
+  zona: ZONA_MAP[item.zonaId] ?? item.zonaId,
+  ordem: i + 1,
+  lat: item.coords?.lat,
+  lng: item.coords?.lng,
+}));
 
 export const CONFIG_PRECO_ROTA_VIVA = {
   taxaPlataforma: 0.05, // 5%
