@@ -420,7 +420,7 @@ function MapaRealPousoAlegre({
   );
 }
 
-export default function RotaVivaPousoAlegre() {
+export default function RotaVivaPousoAlegre({ solicitacaoExterna }) {
   const [abaAtiva, setAbaAtiva] = useState("simular");
   const [modoVisualizacao, setModoVisualizacao] = useState("motorista");
   const [rotas, setRotas] = useState(ROTAS_FALLBACK);
@@ -522,10 +522,12 @@ export default function RotaVivaPousoAlegre() {
     [planos, planoId]
   );
 
-  const corredorMapaAtivo = useMemo(
-    () => obterCorredorMapa(rotaSelecionada?.nome || ""),
-    [rotaSelecionada]
-  );
+  const corredorMapaAtivo = useMemo(() => {
+    if (solicitacaoExterna?.origem && solicitacaoExterna?.destino) {
+      return obterCorredorMapa(`${solicitacaoExterna.origem} ${solicitacaoExterna.destino}`);
+    }
+    return obterCorredorMapa(rotaSelecionada?.nome || "");
+  }, [rotaSelecionada, solicitacaoExterna]);
 
   const simulacao = useMemo(
     () =>

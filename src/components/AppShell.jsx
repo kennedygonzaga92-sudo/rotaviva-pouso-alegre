@@ -9,6 +9,7 @@ export default function AppShell() {
   const [abaAtiva, setAbaAtiva] = useState('viagem');
   const [modo, setModo] = useState('passageiro');
   const [aviso, setAviso] = useState('');
+  const [solicitacaoExterna, setSolicitacaoExterna] = useState(null);
 
   const mostrarAviso = (msg) => {
     setAviso(msg);
@@ -62,7 +63,7 @@ export default function AppShell() {
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
                   Mapa ao vivo, Rotas Fixas & Carteira PIX
                 </p>
-                <RotaVivaPousoAlegre />
+                <RotaVivaPousoAlegre solicitacaoExterna={solicitacaoExterna} />
               </div>
             </div>
           </section>
@@ -70,7 +71,7 @@ export default function AppShell() {
 
         {abaAtiva !== 'viagem' && abaAtiva !== 'envios' && (
           <section className="max-w-7xl mx-auto px-4 py-6">
-            <RotaVivaPousoAlegre />
+            <RotaVivaPousoAlegre solicitacaoExterna={solicitacaoExterna} />
           </section>
         )}
 
