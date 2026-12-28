@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ZONAS_PA, LOCAIS_POUSO_ALEGRE, calcularPrecoRotaViva } from '../../data/locaisPousoAlegre';
 
 export default function DeliveryPanel({ onSolicitarEnvio }) {
@@ -6,8 +6,25 @@ export default function DeliveryPanel({ onSolicitarEnvio }) {
   const [remetente, setRemetente] = useState('');
   const [destinatario, setDestinatario] = useState('');
   const [descricao, setDescricao] = useState('');
-  const [valorBase] = useState(16.0);
-
+  const cotacao = useMemo(() => {
+    const norm = (v) => v.trim().toLowerCase();
+    const origem = LOCAIS_POUSO_ALEGRE.find((l) => norm(l.nome) === norm(remetente));
+    const destino = LOCAIS_POUSO_ALEGRE.find((l) => norm(l.nome) === norm(destinatario));
+    let distanciaKm = 5;
+    if (origem?.lat != null && origem?.lng != null && destino?.lat != null && destino?.lng != null) {
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLat = toRad(destino.lat - origem.lat);
+      const dLng = toRad(destino.lng - origem.lng);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(origem.lat))*Math.cos(toRad(destino.lat))*Math.sin(dLng/2)**2;
+      distanciaKm = Number((6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)) * 1.25).toFixed(1));
+    }
+    const duracaoMin = Math.max(8, Math.round(distanciaKm * 3));
+    const zonaDestino = destino?.zona || ZONAS_PA?.[0]?.id || "central";
+    const preco = calcularPrecoRotaViva({ distanciaKm, duracaoMin, zonaDestino });
+    const valor = typeof preco === "number" ? preco : (preco?.precoFinal ?? preco?.valor ?? 16.0);
+    return { valor, distanciaKm, duracaoMin };
+  }, [remetente, destinatario]);
+  const valorBase = cotacao.valor;
   const taxaPlataforma = valorBase * 0.05;
   const repasseEntregador = valorBase - taxaPlataforma;
 
