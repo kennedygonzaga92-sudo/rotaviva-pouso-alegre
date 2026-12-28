@@ -68,12 +68,17 @@ export default function AppShell() {
                 />
               ) : (
                 <DeliveryPanel
+                  onPreviewRota={(dados) => setSolicitacaoExterna({ ...dados, confirmada: false, ts: Date.now() })}
                   onSolicitarEnvio={(dados) => {
                     setSolicitacaoExterna({
                       origem: dados.remetente,
                       destino: dados.destinatario,
+                      origemCoord: dados.origemCoord || null,
+                      destinoCoord: dados.destinoCoord || null,
+                      distanciaKm: dados.distanciaKm ?? null,
+                      tempoEstimadoMin: dados.tempoEstimadoMin ?? null,
                       valor: dados.valor,
-                      tipo: dados.tipo || 'Envio',
+                      tipo: dados.tipo ? `Envio (${dados.tipo})` : 'Envio',
                       confirmada: true,
                       ts: Date.now(),
                     });
