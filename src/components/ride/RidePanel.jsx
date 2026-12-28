@@ -27,16 +27,69 @@ function acharLocal(texto) {
 export default function RidePanel({ onSolicitarCorrida, onPreviewRota }) {
   const [origem, setOrigem] = useState('');
   const [destino, setDestino] = useState('');
+  const [coordsOrigem, setCoordsOrigem] = useState(null);
+  const [buscandoLocal, setBuscandoLocal] = useState(false);
+  const [erroGeo, setErroGeo] = useState('');
   const [campoFocado, setCampoFocado] = useState(null);
   const [quando, setQuando] = useState('agora');
   const [categoriaId, setCategoriaId] = useState('pop');
   const [precoBase] = useState(22.0);
+
+  const origemEncontrada = useMemo(() => {
+    const local = acharLocal(origem);
+    if (local) return local;
+    if (coordsOrigem && origem.trim() === coordsOrigem.nome) return coordsOrigem;
+    return null;
+  }, [origem, coordsOrigem]);
+  const destinoEncontrada = useMemo(() => acharLocal(destino), [destino]);
+  const distanciaKm = useMemo(
+    () => calcularDistanciaKm(origemEncontrada, destinoEncontrada),
+    [origemEncontrada, destinoEncontrada]
+  );
+  const tempoEstimadoMin = useMemo(
+    () => (distanciaKm == null ? null : Math.max(5, Math.round(distanciaKm * 3))),
+    [distanciaKm]
+  );
 
   const categoriaSelecionada =
     CATEGORIAS_VIAGEM.find((c) => c.id === categoriaId) || CATEGORIAS_VIAGEM[0];
   const valorEstimado = precoBase * categoriaSelecionada.fator;
   const taxaPlataforma = valorEstimado * 0.05;
   const repasseMotorista = valorEstimado - taxaPlataforma;
+
+  const usarLocalizacaoAtual = () => {
+    setErroGeo('');
+    if (!navigator.geolocation) {
+      setErroGeo('Geolocalização não suportada neste navegador.');
+      return;
+    }
+    setBuscandoLocal(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        setCoordsOrigem({
+          nome: 'Minha localização atual',
+          endereco: `GPS (±${Math.round(accuracy)}m)`,
+          lat: latitude,
+          lng: longitude,
+        });
+        setOrigem('Minha localização atual');
+        setCampoFocado(null);
+        setBuscandoLocal(false);
+      },
+      (err) => {
+        const msg =
+          err.code === 1
+            ? 'Permissão de localização negada.'
+            : err.code === 2
+            ? 'Sinal de GPS indisponível.'
+            : 'Tempo esgotado ao buscar localização.';
+        setErroGeo(msg);
+        setBuscandoLocal(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
 
   const selecionarLocal = (local) => {
     if (campoFocado === 'origem') {
@@ -58,6 +111,7 @@ export default function RidePanel({ onSolicitarCorrida, onPreviewRota }) {
       onSolicitarCorrida({
         origem,
         destino,
+        coordsOrigem: origemEncontrada && origemEncontrada.lat != null ? { lat: origemEncontrada.lat, lng: origemEncontrada.lng } : null,
         quando,
         categoria: categoriaSelecionada,
         valor: valorEstimado,
@@ -80,10 +134,24 @@ export default function RidePanel({ onSolicitarCorrida, onPreviewRota }) {
             type="text"
             value={origem}
             onFocus={() => setCampoFocado('origem')}
-            onChange={(e) => setOrigem(e.target.value)}
+            onChange={(e) => {
+              setOrigem(e.target.value);
+              if (coordsOrigem && e.target.value !== coordsOrigem.nome) setCoordsOrigem(null);
+            }}
             placeholder="Local de partida"
-            className="w-full px-4 py-3 rounded-xl bg-gray-100 text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-4 pr-28 py-3 rounded-xl bg-gray-100 text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
+          <button
+            type="button"
+            onClick={usarLocalizacaoAtual}
+            disabled={buscandoLocal}
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition"
+          >
+            {buscandoLocal ? 'Buscando...' : 'Meu local'}
+          </button>
+          {erroGeo && (
+            <p className="mt-1 text-xs text-red-600">{erroGeo}</p>
+          )}
         </div>
 
         <div className="relative">
